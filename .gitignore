@@ -23,6 +23,12 @@ etodpx-test.log
 # (etodpx-tune.exe hatta gore yazar).
 bin/etodpx.conf
 etodpx-dns-backup-*.conf
+adblock.lastgood.txt
+adblock-meta.conf
+adblock.txt.tmp.*
+adblock.txt.restore.*
+etodpx-adblock-journal.conf
+etodpx-adblock-journal.conf.tmp.*
 
 # Uretilen simge onizlemeleri (assets/etodpx.ico DEPOYA GIRER) --------------
 assets/preview-*.png

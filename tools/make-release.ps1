@@ -37,6 +37,10 @@ cmd /c "tools\tune\build-tune.cmd" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'ayarlayici derlenemedi' }
 if (-not (Test-Path 'bin\etodpx-tune.exe')) { throw 'ayarlayici derlenemedi' }
 
+cmd /c ".\build-terminal.cmd" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'terminal derlenemedi' }
+if (-not (Test-Path 'bin\etodpx-terminal.exe')) { throw 'terminal derlenemedi' }
+
 # --- 2) surucu -------------------------------------------------------------
 if (-not (Test-Path 'bin\WinDivert.dll') -or -not (Test-Path 'bin\WinDivert64.sys')) {
     Write-Host '  WinDivert eksik, indiriliyor...'
@@ -52,6 +56,7 @@ $files = @(
     'bin\etodpx.exe',
     'bin\etodpx.exe.config',
     'bin\etodpx-tune.exe',
+    'bin\etodpx-terminal.exe',
     'bin\WinDivert.dll',
     'bin\WinDivert64.sys'
 )
@@ -66,7 +71,7 @@ if ($SigningThumbprint) {
     if (-not $cert -or -not $cert.HasPrivateKey) {
         throw 'Kod imzalama sertifikasi bulunamadi veya ozel anahtari yok'
     }
-    foreach ($exe in @('etodpx.exe', 'etodpx-tune.exe')) {
+    foreach ($exe in @('etodpx.exe', 'etodpx-tune.exe', 'etodpx-terminal.exe')) {
         $signed = Set-AuthenticodeSignature -FilePath (Join-Path $Out $exe) `
             -Certificate $cert -TimestampServer 'http://timestamp.digicert.com'
         if ($signed.Status -ne 'Valid') {
@@ -78,9 +83,11 @@ if ($SigningThumbprint) {
         -ForegroundColor Yellow
 }
 
-# Ayar: bin\ icindeki DEGIL, depodaki guvenli sablon.
-Copy-Item 'etodpx.conf' (Join-Path $Out 'etodpx.conf') -Force
-Copy-Item 'hosts.txt'   (Join-Path $Out 'hosts.txt')   -Force
+# Ayar ve baslangic listeleri: bin\ icindeki DEGIL, depodaki guvenli MIT sablonlar.
+Copy-Item 'etodpx.conf'   (Join-Path $Out 'etodpx.conf')   -Force
+Copy-Item 'hosts.txt'     (Join-Path $Out 'hosts.txt')     -Force
+Copy-Item 'adblock.txt'   (Join-Path $Out 'adblock.txt')   -Force
+Copy-Item 'allowlist.txt' (Join-Path $Out 'allowlist.txt') -Force
 
 # --- 4) kullanim notu ------------------------------------------------------
 $oku = @'
@@ -137,6 +144,25 @@ Engelli OLMAYAN bir adi ekleme - o siteyi yavaslatir.
 
 Onemli: ayar dosyasi (etodpx.conf) makineye ozeldir. Baskasindan aldigin
 bir ayari kopyalama; her bilgisayarda otomatik duzeltmeyi bir kez calistir.
+
+
+Terminal ve DNS Reklam Engelleyici (etodpx-terminal.exe)
+--------------------------------------------------------
+
+Penceresiz hafif terminal arayuzu ve DNS tabanli reklam engelleyici icin
+etodpx-terminal.exe dosyasini Yonetici olarak calistir:
+
+  1 -> DPI Ac / Kapat
+  2 -> DNS AdBlocker Ac / Kapat
+  B -> Arka Plana (sistem tepsisine) al
+  Q -> Temiz cikis
+
+Genis kapsamli guncel reklam listesini (HaGeZi Multi PRO) indirmek icin
+komut satirindan bir kez calistir:
+  etodpx-terminal.exe --guncelle
+
+Engellenmesini istemedigin kendi alan adlarini allowlist.txt dosyasina
+satir satir ekleyebilirsin; guncellemelerde her zaman korunur.
 
 
 Kaldirma

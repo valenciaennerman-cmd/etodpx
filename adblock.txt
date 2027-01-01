@@ -1,0 +1,26 @@
+# Yerel başlangıç listesi. Her satır bir alan adı ve alt alan adlarını kapsar.
+# İzin vermek için başına ! ekle. Örnek: !izinli.reklam.example
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+adservice.google.com
+ads.twitter.com
+ads.linkedin.com
+ads.reddit.com
+ads.tiktok.com
+bat.bing.com
+analytics.google.com
+google-analytics.com
+scorecardresearch.com
+adsrvr.org
+taboola.com
+outbrain.com
+criteo.com
+criteo.net
+adnxs.com
+pubmatic.com
+rubiconproject.com
+openx.net
+moatads.com
+quantserve.com
+amazon-adsystem.com

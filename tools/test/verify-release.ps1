@@ -70,7 +70,7 @@ T 'butun kaynak dosyalari git takibinde' {
     # getiriyordu - hangi dosyanin eksik oldugu yazmiyordu.
     $names = (($missing | ForEach-Object { [string]$_ }) -join ', ')
     if (-not $names) { $names = "$($missing.Count) dosya" }
-    @('HATA', 'takip edilmiyor: ' + $names)
+    @('HATA', ('takip edilmiyor: ' + $names))
 }
 T 'surum numaralari tutarli' {
     $ai = (Select-String -Path 'src\AssemblyInfo.cs' -Pattern 'AssemblyFileVersion\("([^"]+)"' -ErrorAction SilentlyContinue).Matches.Groups[1].Value
@@ -90,12 +90,17 @@ T 'yayin betigi ayni surumu uretiyor' {
 T 'yayin betigi eski EXE paketlemiyor ve imzayi dogru anlatiyor' {
     $release = Get-Content 'tools\make-release.ps1' -Raw
     $exitChecks = ([regex]::Matches($release, '\$LASTEXITCODE\s+-ne\s+0')).Count
-    if ($exitChecks -lt 2) { return @('HATA', 'iki derlemenin cikis kodu denetlenmiyor') }
+    if ($exitChecks -lt 3) { return @('HATA', 'uc derlemenin (gui + tune + terminal) cikis kodu denetlenmiyor') }
     if ($release -notmatch '__SMARTSCREEN_NOTU__' -or
         $release -notmatch '\$SigningThumbprint') {
         return @('HATA', 'imza durumu kullanim notuna yansimiyor')
     }
-    @('ok', 'uygulama + ayarlayici cikis kodu ve imza notu denetleniyor')
+    if ($release -notmatch 'etodpx-terminal\.exe' -or
+        $release -notmatch 'adblock\.txt' -or
+        $release -notmatch 'allowlist\.txt') {
+        return @('HATA', 'terminal veya adblock dosyalari yayin betiginde eksik')
+    }
+    @('ok', 'gui + tune + terminal + adblock ve imza notu denetleniyor')
 }
 T 'derleme ve dokuman 64 bit hedefte anlasiyor' {
     $build = Get-Content 'build.cmd' -Raw
@@ -143,9 +148,12 @@ T 'kisisel bilgi SIZMIYOR' {
     # bulup kendisini sizinti olarak raporlar (ilk denemede aynen oyle oldu).
     $needles = @(
         ('C:' + [char]92 + 'Users'),
+        ('D:' + [char]92 + 'Kullanici'),
         ('One' + 'Drive'),
         ('@gm' + 'ail.com'),
-        ('@hot' + 'mail.com')
+        ('@hot' + 'mail.com'),
+        ('5abe' + '529b'),
+        ('C3B8' + 'CBBC')
     )
     $hits = @()
     foreach ($f in $tracked) {
@@ -234,6 +242,28 @@ T 'ayarlayici temiz kopyada derleniyor' {
         if (Test-Path 'bin\etodpx-tune.exe') { @('ok', 'derlendi') } else { @('HATA', 'derlenemedi') }
     } finally { Pop-Location }
 }
+T 'terminal temiz kopyada derleniyor' {
+    if (-not $script:cloneOk) { return @('HATA', 'kopya yok') }
+    Push-Location $clone
+    try {
+        $out = cmd /c ".\build-terminal.cmd" 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path 'bin\etodpx-terminal.exe')) {
+            return @('HATA', (($out -split "`n" | Select-Object -Last 2) -join ' '))
+        }
+        @('ok', "$([math]::Round((Get-Item 'bin\etodpx-terminal.exe').Length/1KB)) KB")
+    } finally { Pop-Location }
+}
+T 'terminal simge ve surum bilgisi tasiyor' {
+    $p = Join-Path $clone 'bin\etodpx-terminal.exe'
+    if (-not (Test-Path $p)) { return @('HATA', 'terminal exe yok') }
+    Add-Type -AssemblyName System.Drawing
+    $ico = [Drawing.Icon]::ExtractAssociatedIcon($p)
+    $v = (Get-Item $p).VersionInfo.FileVersion
+    if ($ico) { $ico.Dispose() }
+    if (-not $ico) { return @('HATA', 'terminal simgesi yok') }
+    if (-not $v -or $v -eq '0.0.0.0') { return @('HATA', "terminal surum = '$v'") }
+    @('ok', $v)
+}
 T 'oz test temiz kopyada gecti' {
     if (-not $script:cloneOk) { return @('HATA', 'kopya yok') }
     Push-Location $clone
@@ -241,11 +271,41 @@ T 'oz test temiz kopyada gecti' {
         # WinDivert.dll filtre derleyicisi icin gerekli; kaynak depoda yok,
         # yeni kullanici setup-windivert ile indirir. Testte odunc aliyoruz.
         $wd = Join-Path $Root 'bin\WinDivert.dll'
+        $wds = Join-Path $Root 'bin\WinDivert64.sys'
         if (Test-Path $wd) { Copy-Item $wd 'bin\' -Force }
+        if (Test-Path $wds) { Copy-Item $wds 'bin\' -Force }
         $out = cmd /c "tools\selftest\build-selftest.cmd" 2>&1 | Out-String
         $line = ($out -split "`n" | Where-Object { $_ -match 'gecen:' } | Select-Object -Last 1)
         if ($line -match 'kalan:\s*0') { @('ok', $line.Trim()) }
         else { @('HATA', ($line + '').Trim()) }
+    } finally { Pop-Location }
+}
+T 'yayin paketi (make-release) tam ve temiz' {
+    if (-not $script:cloneOk) { return @('HATA', 'kopya yok') }
+    if (-not (Test-Path (Join-Path $clone 'bin\WinDivert64.sys'))) {
+        return @('uyari', 'WinDivert64.sys yok, paket testi atlandi')
+    }
+    Push-Location $clone
+    try {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File 'tools\make-release.ps1' | Out-Null
+        if ($LASTEXITCODE -ne 0) { return @('HATA', 'make-release.ps1 hata koduyla cikti') }
+        $relDir = Join-Path $clone 'release\etodpx'
+        $zipPath = Join-Path $clone 'release\etodpx-v2.4.zip'
+        $expected = @(
+            'etodpx.exe', 'etodpx.exe.config', 'etodpx-tune.exe', 'etodpx-terminal.exe',
+            'WinDivert.dll', 'WinDivert64.sys', 'etodpx.conf', 'hosts.txt',
+            'adblock.txt', 'allowlist.txt', 'OKU.txt'
+        )
+        $actual = @(Get-ChildItem $relDir -File | Select-Object -ExpandProperty Name)
+        $missingRel = @($expected | Where-Object { $actual -notcontains $_ })
+        $extraRel = @($actual | Where-Object { $expected -notcontains $_ })
+        if ($missingRel.Count -gt 0) { return @('HATA', ('eksik: ' + ($missingRel -join ', '))) }
+        if ($extraRel.Count -gt 0) { return @('HATA', ('fazla dosya sizdi: ' + ($extraRel -join ', '))) }
+        if ((Get-Item (Join-Path $relDir 'adblock.txt')).Length -gt 20KB) {
+            return @('HATA', 'pakete 24 kurallik MIT sablon yerine buyuk liste sizdi')
+        }
+        if (-not (Test-Path $zipPath)) { return @('HATA', 'zip olusmadi') }
+        @('ok', "$($actual.Count) dosya + $([math]::Round((Get-Item $zipPath).Length/1KB)) KB zip")
     } finally { Pop-Location }
 }
 

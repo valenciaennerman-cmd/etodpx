@@ -1,4 +1,4 @@
-# etodpx
+﻿# etodpx
 
 Windows için DPI atlatma aracı. GoodbyeDPI ve zapret ile aynı işi yapar, ama
 tek bir tasarım hedefi var: **ping'e ve hıza dokunmamak.**
@@ -7,6 +7,51 @@ Arayüzde günlük kullanım için tek bir büyük düğme var. Bir site açılm
 aynı penceredeki **Discord / Roblox açılmıyor mu? Tek tıkla düzelt** düğmesi bağlantıya
 ayarı kendi bulur. Koruma başlatılırken bir hata oluşursa bu düğme duruma göre
 **Sorunu düzelt ve tekrar dene** seçeneğine dönüşür.
+
+## Yeni terminal ve DNS AdBlocker (deneysel)
+
+Mevcut pencere ve DPI motoru korunuyor. Alternatif Türkçe terminali yönetici izni,
+sürücü kurulumu veya Windows DNS değişikliği olmadan denemek için komut isteminde çalıştır.
+
+```bat
+build-terminal.cmd
+bin\etodpx-terminal.exe --izole
+```
+
+**1** DPI'ı, **2** AdBlocker'ı açıp kapatır. **B** denetimi bildirim alanındaki
+simgenin sağ tık menüsüne taşır. **Q** veya menüden **Çıkış** iki işlevi durdurur.
+Terminalde başlangıçta ikisi de kapalıdır. İzole kipte DPI ve Windows DNS ilkeleri
+taklit edilir. Yalnızca yerel DNS yanıtlayıcısı geçici bir portta çalışır.
+
+**Canlı Windows 11 kabul testi ana makinede geçti** (1 Ocak 2027, sanal makine
+değil): 102.147 kural, 43,37 MiB çalışma kümesi, `taskkill /F` sonrası 12 ms'de
+kural temizliği ve DPI × AdBlocker `00/10/01/11` durumları. Oturum kapatma, uyku
+dönüşü ve ağ değişimi yalnızca benzetimle sınandı. Ayrıntı:
+[Faz 3 canlı test raporu](PHASE3_LIVE_REPORT.md).
+
+Parametresiz `bin\etodpx-terminal.exe` yönetici izni ister ve WPF sürümüyle aynı
+anda çalışmaz. WinDivert yalnızca DPI için gerekir. AdBlocker açıldığında tek bir
+geçici kök Windows DNS ilkesi (NRPT, `.` → `127.0.0.1`) eklenir; bütün sistem DNS
+sorguları yerel yanıtlayıcıya gelir. Listedeki adlar NXDOMAIN alır, diğerleri üst
+DNS sunucusuna iletilir. Adaptör DNS ayarları ve `hosts` dosyası değişmez.
+Geçişlerde Windows DNS önbelleği temizlenir. Başka bir yazılımın kök (`.`) ilkesi,
+etkin Grup İlkesi DNS kuralı veya dolu 53 numaralı port varsa AdBlocker açılmaz;
+Tailscale gibi alan adına özel ilkeler korunur. Tarayıcının kendi DNS hizmeti
+filtreyi atlayabilir.
+
+`bin\adblock.txt` her açma işleminde okunur. Her satıra bir alan adı yaz.
+Alt alanlar da kapsanır. Örneğin `ads.example` engelinden `!izinli.ads.example`
+satırıyla bir dalı hariç tutabilirsin. İzin önceliklidir. Kişisel izinler için bin\allowlist.txt kullanılır; sınır 1.000.000 kural
+ve 64 MB'tır. Kullanıcı kontrolünde atomik liste güncellemesi için
+`bin\etodpx-terminal.exe --guncelle` çalıştırılabilir (varsayılan olarak **HaGeZi Multi PRO** indirilir; isteğe bağlı `--guncelle light`, `--guncelle pro`, `--guncelle ultimate` kademeleri veya özel `https://...` adresi verilebilir). Derleme mevcut listeyi korur. DPI'ın `hosts.txt` dosyası ayrıdır.
+
+Normal çıkışta yalnızca EtoDPX'in işaretlediği ve doğruladığı kurallar kaldırılır.
+Zorla kapatmada `--koruyucu` bekçisi ve geçici (`REG_OPTION_VOLATILE`) NRPT anahtarı kuralları otomatik temizler. WPF ve terminal
+kapalıyken yalnızca geri alma için `bin\etodpx-terminal.exe --geri-al` çalıştır.
+Bu komut eski **Tek tıkla düzelt** yedeklerini kullanmaz.
+
+[Faz 0 raporu](ETODPX_NEXT_PHASE0.md) ilk prototipi, [Faz 2 raporu](PHASE2_REPORT.md) güncel mimariyi, ölçümleri ve bilinen sınırları açıklar.
+İzole paketi tek başına çalıştırmak için `tools\adblock\test-adblock.cmd` kullan.
 
 ---
 
@@ -36,7 +81,7 @@ derleniyor. Karışmasın diye:
 | `build.cmd` | Yalnızca derler, hiçbir şey açmaz | Kaynak kodu değiştirdiysen |
 | `tools\setup-windivert.cmd` | Sürücüyü indirir | `etodpx.cmd` zaten çağırıyor; elle kurmak istersen |
 | `bin\etodpx-tune.exe` | Arayüzün kullandığı otomatik ölçüm aracı | Normal kullanıcı bunu elle açmaz |
-| `tools\test\test-all.cmd` | 271 kontrolün hepsini çalıştırır | Kod değiştirdiysen, göndermeden önce |
+| `tools\test\test-all.cmd` | Dört test paketini sırayla çalıştırır | Kod değiştirdiysen, göndermeden önce |
 
 Yani sıradan bir kullanıcı için tek adım var:
 
@@ -405,7 +450,7 @@ python tools\make_icon.py --style C
 
 ## Doğrulama
 
-Üç ayrı test paketi var. Hepsini birden çalıştırmak için:
+Dört ayrı test paketi var. Hepsini birden çalıştırmak için:
 
 ```bat
 tools\test\test-all.cmd
@@ -413,7 +458,8 @@ tools\test\test-all.cmd
 
 | Paket | Kontrol | Yönetici | Ne yapar |
 |---|---|---|---|
-| Öz test | 165 | hayır | Motor mantığı, DNS sağlayıcı geçişi, ayar doğrulama, ayrıştırıcılar, filtre söz dizimi |
+| Öz test | 213 | hayır | Motor mantığı, DNS sağlayıcı geçişi, ayar doğrulama, ayrıştırıcılar, filtre söz dizimi |
+| İzole AdBlocker | 231 | hayır | Yerel DNS, geçici NRPT, çökme bekçisi, DoH havuzu, terminal ve geri alma |
 | Yayın denetimi | 29 | hayır | Temiz klonu sıfırdan derler, sürüm/platform uyuşmazlığı ve sızıntı arar |
 | Ağ paketi | 77 | etodpx açık olmalı | Gerçek bağlantılar, ping, hız, yan hasar |
 
@@ -435,7 +481,7 @@ Yönetici gerekmez:
 tools\selftest\build-selftest.cmd
 ```
 
-165 kontrol yapar: WinDivert interop yapısının bayt boyutunu ve bit
+213 kontrol yapar: WinDivert interop yapısının bayt boyutunu ve bit
 konumlarını doğrular (yanlış olsa sürücü belleği sessizce bozardı), filtre söz
 dizimini **gerçek WinDivert kütüphanesine** derletir, sahte ClientHello'yu kendi
 ayrıştırıcısına okutur, SNI ve Host ayrıştırıcılarını kırpılmış ve bozuk verilere

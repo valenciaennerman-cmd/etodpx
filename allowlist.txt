@@ -1,0 +1,4 @@
+# Kişisel izin listesi (güncellemelerde her zaman korunur).
+# Her satıra engellenmesini istemediğin bir alan adı yazabilirsin (alt alan adları da serbest kalır).
+# Örnek:
+# izinli.ornek.com
